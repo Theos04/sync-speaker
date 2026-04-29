@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>Sync Speakers</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+
+<body>
+    <div class="container">
+        <h1>🎵 Multi-Device Sync Speaker</h1>
+        <button id="createRoomBtn">Create New Room</button>
+        <div id="roomInfo" style="display:none;">
+            <h2>Room Created!</h2>
+            <p>Room ID: <span id="roomId"></span></p>
+            <p>Host link: <a id="hostLink" target="_blank"></a></p>
+            <p>Client link (for speakers): <a id="clientLink" target="_blank"></a></p>
+            <div id="qrContainer"></div>
+            <p>Scan the QR code with other devices to join as speakers.</p>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('createRoomBtn').addEventListener('click', async () => {
+            const response = await fetch('/create-room', { method: 'POST' });
+            const data = await response.json();
+            document.getElementById('roomId').innerText = data.room_id;
+            document.getElementById('hostLink').innerText = data.host_url;
+            document.getElementById('hostLink').href = data.host_url;
+            document.getElementById('clientLink').innerText = data.client_url;
+            document.getElementById('clientLink').href = data.client_url;
+            document.getElementById('qrContainer').innerHTML = `<img src="${data.qr_code}" alt="QR Code">`;
+            document.getElementById('roomInfo').style.display = 'block';
+        });
+    </script>
+</body>
+
+</html>

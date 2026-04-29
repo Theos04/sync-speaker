@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Speaker</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>🔊 Speaker: {{ room_id }}</h1>
+        <p>Connected to host. Waiting for commands...</p>
+        <audio id="audioPlayer" controls style="width:100%;"></audio>
+        <p>Status: <span id="status">Connecting...</span></p>
+    </div>
+
+    <script>
+        const roomId = "{{ room_id }}";
+        const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+        const wsUrl = `${protocol}//${window.location.host}/ws/${roomId}/client`;
+        let ws = new WebSocket(wsUrl);
+        const audio = document.getElementById('audioPlayer');
+        audio.preload = 'auto';
+
+        let serverTimeOffset = 0; // client_time = server_time + offset
+
+        ws.onopen = () => {
+            document.getElementById('status').innerText = 'Connected';
+            // Perform time sync
+            ws.send(JSON.stringify({ type: "sync", client_time: Date.now() / 1000 }));
+        };
+
+        ws.onmessage = (event) => {
+            const data = JSON.parse(event.data);
+
+            switch (data.type) {
+                case 'sync_reply':
+                    const clientNow = Date.now() / 1000;
+                    const serverNow = data.server_time;
+                    serverTimeOffset = serverNow - clientNow;
+                    console.log('Time offset:', serverTimeOffset);
+                    break;
+
+                case 'set_audio':
+                    audio.src = data.url;
+                    audio.load();
+                    document.getElementById('status').innerText = 'Audio loaded';
+                    break;
+
+                case 'play':
+                    const serverPlayTime = data.server_time;
+                    const localPlayTime = serverPlayTime + serverTimeOffset;
+                    const delay = (localPlayTime - Date.now() / 1000) * 1000;
+                    document.getElementById('status').innerText = `Scheduling play in ${Math.round(delay)}ms`;
+                    setTimeout(() => {
+                        audio.play();
+                        document.getElementById('status').innerText = 'Playing';
+                    }, delay);
+                    break;
+
+                case 'pause':
+                    audio.pause();
+                    document.getElementById('status').innerText = 'Paused';
+                    break;
+
+                case 'seek':
+                    audio.currentTime += data.position;
+                    break;
+            }
+        };
+
+        ws.onclose = () => {
+            document.getElementById('status').innerText = 'Disconnected';
+        };
+    </script>
+</body>
+</html>
